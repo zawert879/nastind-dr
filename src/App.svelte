@@ -10,6 +10,7 @@
   let currentArticle: Article | null = null;
   let displayedArticles: Article[] = [];
   let allLoadedArticles: Article[] = [];
+  let isInitialized = false;
 
   onMount(async () => {
     // Load all articles on mount
@@ -17,7 +18,6 @@
     allLoadedArticles = loadedArticles;
     articles.set(loadedArticles);
     displayedArticles = loadedArticles;
-    loading.set(false);
 
     // Load theme preference
     const savedTheme = localStorage.getItem('theme') || 'light';
@@ -25,11 +25,7 @@
       document.documentElement.classList.add('dark');
     }
 
-    // Handle URL-based routing - now that articles are loaded
-    handleUrlRouting(loadedArticles);
-  });
-
-  function handleUrlRouting(loadedArticles: Article[]) {
+    // Handle URL-based routing based on current pathname
     const path = window.location.pathname;
     const slug = path.split('/article/')[1];
     
@@ -40,20 +36,34 @@
         currentArticle = article;
         currentArticleSlug.set(slug);
         currentPage.set('article');
+      } else {
+        // Article not found, go home
+        currentPage.set('home');
       }
+    } else {
+      // No article in URL, go home
+      currentPage.set('home');
     }
-  }
 
-  // Subscribe to page changes
+    // Mark as initialized so subscriptions work correctly after this point
+    isInitialized = true;
+    loading.set(false);
+  });
+
+  // Subscribe to page changes (only after initialization)
   const unsubscribePage = currentPage.subscribe((page) => {
+    if (!isInitialized) return; // Skip until after onMount
+    
     if (page === 'home') {
       currentArticle = null;
       window.history.pushState({}, '', '/');
     }
   });
 
-  // Subscribe to article slug changes
+  // Subscribe to article slug changes (only after initialization)
   const unsubscribeSlug = currentArticleSlug.subscribe((slug) => {
+    if (!isInitialized) return; // Skip until after onMount
+    
     if (slug) {
       // Try to find in already loaded articles first
       const article = allLoadedArticles.find(a => a.slug === slug);
